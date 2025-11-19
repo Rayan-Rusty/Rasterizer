@@ -83,11 +83,7 @@ void Renderer::Render()
 			ColorRGB finalColor{ 0.f, 0.f, 0.f }; // default black
 			if (Utils::HitTest_Triangle(pixelCenter, vertices_screen))
 			{
-				Vector3 weights = Utils::Barycentric(pixelCenter, vertices_screen);
-				 finalColor =
-					vertices_screen[0].color * weights.x +  // weight for vertex 0
-					vertices_screen[1].color * weights.y +  // weight for vertex 1
-					vertices_screen[2].color * weights.z;   // weight for vertex 2
+				Utils::Barycentric(pixelCenter, vertices_screen, finalColor);
 			}
 
 			finalColor.MaxToOne();
