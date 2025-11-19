@@ -72,44 +72,44 @@ void Renderer::Render()
 	//@START
 	//Lock BackBuffer
 	SDL_LockSurface(m_pBackBuffer);
-
+	SDL_FillRect(m_pBackBuffer, nullptr, SDL_MapRGB(m_pBackBuffer->format, 0, 0, 0));
 	std::vector<Triangle> triangles;
 	//render rasterzier
-	for (size_t i = 0; i < vertices_screen.size(); i++) // for every triangle
+	for (size_t i = 0; i < vertices_screen.size(); i += 3)
 	{
-		triangles.push_back({ vertices_screen[i], vertices_screen[i + 1], vertices_screen[i + 2] });
+		Triangle tri{ vertices_screen[i], vertices_screen[i + 1], vertices_screen[i + 2] };
 
-
-		for (int px{}; px < m_Width; ++px)
+		for (int px = 0; px < m_Width; ++px)
 		{
-			for (int py{}; py < m_Height; ++py)
+			for (int py = 0; py < m_Height; ++py)
 			{
 				Vector2 pixelCenter{ float(px) + 0.5f, float(py) + 0.5f };
-				float pixelDepth{};
-				ColorRGB finalColor{ 0.f, 0.f, 0.f }; // default black
-				if (Utils::HitTest_Triangle(pixelCenter, triangles))
-				{
-					Utils::Barycentric(pixelCenter, vertices_screen, finalColor , pixelDepth);
-				}
-
-
 				int idx = px + py * m_Width;
-				if(pixelDepth < m_pDepthBufferPixels[idx])
+				float pixelDepth = m_pDepthBufferPixels[idx];
+				ColorRGB finalColor{ 0.f, 0.f, 0.f };
+
+				if (Utils::HitTest_Triangle(pixelCenter, tri))
 				{
-					m_pDepthBufferPixels[idx] = pixelDepth;
+					Utils::Barycentric(pixelCenter, tri, finalColor, pixelDepth);
+
+
+					if (pixelDepth < m_pDepthBufferPixels[idx])
+					{
+						m_pDepthBufferPixels[idx] = pixelDepth;
+
+						finalColor.MaxToOne();
+						m_pBackBufferPixels[idx] = SDL_MapRGB(
+							m_pBackBuffer->format,
+							static_cast<uint8_t>(finalColor.r * 255),
+							static_cast<uint8_t>(finalColor.g * 255),
+							static_cast<uint8_t>(finalColor.b * 255)
+						);
+					}
 				}
-
-				finalColor.MaxToOne();
-
-				m_pBackBufferPixels[px + py * m_Width] = SDL_MapRGB(m_pBackBuffer->format,
-					static_cast<uint8_t>(finalColor.r * 255),
-					static_cast<uint8_t>(finalColor.g * 255),
-					static_cast<uint8_t>(finalColor.b * 255));
 			}
 		}
-	}
 
-	
+	}
 
 	//@END
 	//Update SDL Surface

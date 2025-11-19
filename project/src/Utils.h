@@ -52,26 +52,24 @@ namespace dae
 			return false;
 		};
 
-		bool HitTest_Triangle(const Vector2& pixelPosition, const std::vector<Triangle>& triangles)
+		bool HitTest_Triangle(const Vector2& pixelPosition, Triangle& tri)
 		{
-			for (const Triangle& tri : triangles)
-			{
-				const Vector2 v0{ tri.v0.position.x , tri.v0.position.y };
-				const Vector2 v1{ tri.v1.position.x , tri.v1.position.y };
-				const Vector2 v2{ tri.v2.position.x , tri.v2.position.y };
-				if (HitTest_Triangle(pixelPosition, v0, v1, v2))
-					return true;
-			}
+
+			const Vector2 v0{ tri.v0.position.x , tri.v0.position.y };
+			const Vector2 v1{ tri.v1.position.x , tri.v1.position.y };
+			const Vector2 v2{ tri.v2.position.x , tri.v2.position.y };
+			if (HitTest_Triangle(pixelPosition, v0, v1, v2))
+				return true;
+
 			return false;
 		}
 
-		void Barycentric(const Vector2& pixel, const std::vector<Vertex>& verts, ColorRGB& outColor, float& outZDepth )
+		void Barycentric(const Vector2& pixel, const Triangle& tri, ColorRGB& outColor, float& outZDepth )
 		{
-			for (size_t i = 0; i < verts.size(); i += 3)
-			{
-				const Vector2 v0{ verts[i].position.x, verts[i].position.y };
-				const Vector2 v1{ verts[i + 1].position.x, verts[i + 1].position.y };
-				const Vector2 v2{ verts[i + 2].position.x, verts[i + 2].position.y };
+
+				const Vector2 v0{ tri.v0.position.x , tri.v0.position.y };
+				const Vector2 v1{ tri.v1.position.x , tri.v1.position.y };
+				const Vector2 v2{ tri.v2.position.x , tri.v2.position.y };
 
 				float area = Vector2::Cross(v1 - v0, v2 - v0);
 				float w0 = Vector2::Cross(v1 - pixel, v2 - pixel) / area;
@@ -81,19 +79,19 @@ namespace dae
 				if (w0 >= 0.f && w1 >= 0.f && w2 >= 0.f)
 				{
 					//color
-					outColor = verts[i].color * w0 +
-					verts[i + 1].color * w1 +
-					verts[i + 2].color * w2;
+					outColor = tri.v0.color * w0 +
+						tri.v1.color * w1 +
+						tri.v2.color * w2;
 
 
 					//depth
 
-					outZDepth = verts[i].position.z * w0 +
-						verts[i + 1].position.z * w1 +
-						verts[i + 2].position.z * w2;
+					outZDepth = tri.v0.position.z * w0 +
+						tri.v1.position.z * w1 +
+						tri.v2.position.z * w2;
 					return; // stop here
 				}
-			}
+
 		};
 #pragma endregion
 #pragma region NDC to World space
