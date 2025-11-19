@@ -21,7 +21,7 @@ Renderer::Renderer(SDL_Window* pWindow) :
 	m_pBackBuffer = SDL_CreateRGBSurface(0, m_Width, m_Height, 32, 0, 0, 0, 0);
 	m_pBackBufferPixels = (uint32_t*)m_pBackBuffer->pixels;
 
-	//m_pDepthBufferPixels = new float[m_Width * m_Height];
+	m_pDepthBufferPixels = new float[m_Width * m_Height];
 
 	//Initialize Camera
 	m_Camera.Initialize(60.f, { .0f,.0f,-10.f });
@@ -29,7 +29,7 @@ Renderer::Renderer(SDL_Window* pWindow) :
 
 Renderer::~Renderer()
 {
-	//delete[] m_pDepthBufferPixels;
+	delete[] m_pDepthBufferPixels;
 }
 
 void Renderer::Update(Timer* pTimer)
@@ -55,8 +55,8 @@ void Renderer::Render()
 		{{-3,-2,2} , { 0, 0.f, 1.f }}
 	};
 
-	std::vector<float> ZDepths;
-	ZDepths.resize(vertices_nd.size());
+	std::vector<float> depthBuffer;
+	depthBuffer.resize(m_Width * m_Height);
 
 	std::vector<Vertex> vertices_screen;
 
@@ -64,36 +64,52 @@ void Renderer::Render()
 
 	//change them into spacevertex
 	VertexTransformationFunction(vertices_nd, vertices_screen);
+	
 
-
-	for (size_t i = 0; i < ZDepths.size(); i++) ZDepths[i] = FLT_MAX;
+	for (size_t i = 0; i < m_Width * m_Height; i++) m_pDepthBufferPixels[i] = FLT_MAX;
 	
 
 	//@START
 	//Lock BackBuffer
 	SDL_LockSurface(m_pBackBuffer);
 
-	//RENDER LOGIC
-	for (int px{}; px < m_Width; ++px)
+	std::vector<Triangle> triangles;
+	//render rasterzier
+	for (size_t i = 0; i < vertices_screen.size(); i++) // for every triangle
 	{
-		for (int py{}; py < m_Height; ++py)
+		triangles.push_back({ vertices_screen[i], vertices_screen[i + 1], vertices_screen[i + 2] });
+
+
+		for (int px{}; px < m_Width; ++px)
 		{
-			Vector2 pixelCenter{ float(px) + 0.5f, float(py) + 0.5f };
-
-			ColorRGB finalColor{ 0.f, 0.f, 0.f }; // default black
-			if (Utils::HitTest_Triangle(pixelCenter, vertices_screen))
+			for (int py{}; py < m_Height; ++py)
 			{
-				Utils::Barycentric(pixelCenter, vertices_screen, finalColor);
+				Vector2 pixelCenter{ float(px) + 0.5f, float(py) + 0.5f };
+				float pixelDepth{};
+				ColorRGB finalColor{ 0.f, 0.f, 0.f }; // default black
+				if (Utils::HitTest_Triangle(pixelCenter, triangles))
+				{
+					Utils::Barycentric(pixelCenter, vertices_screen, finalColor , pixelDepth);
+				}
+
+
+				int idx = px + py * m_Width;
+				if(pixelDepth < m_pDepthBufferPixels[idx])
+				{
+					m_pDepthBufferPixels[idx] = pixelDepth;
+				}
+
+				finalColor.MaxToOne();
+
+				m_pBackBufferPixels[px + py * m_Width] = SDL_MapRGB(m_pBackBuffer->format,
+					static_cast<uint8_t>(finalColor.r * 255),
+					static_cast<uint8_t>(finalColor.g * 255),
+					static_cast<uint8_t>(finalColor.b * 255));
 			}
-
-			finalColor.MaxToOne();
-
-			m_pBackBufferPixels[px + py * m_Width] = SDL_MapRGB(m_pBackBuffer->format,
-				static_cast<uint8_t>(finalColor.r * 255),
-				static_cast<uint8_t>(finalColor.g * 255),
-				static_cast<uint8_t>(finalColor.b * 255));
 		}
 	}
+
+	
 
 	//@END
 	//Update SDL Surface

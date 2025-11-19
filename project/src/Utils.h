@@ -52,8 +52,20 @@ namespace dae
 			return false;
 		};
 
+		bool HitTest_Triangle(const Vector2& pixelPosition, const std::vector<Triangle>& triangles)
+		{
+			for (const Triangle& tri : triangles)
+			{
+				const Vector2 v0{ tri.v0.position.x , tri.v0.position.y };
+				const Vector2 v1{ tri.v1.position.x , tri.v1.position.y };
+				const Vector2 v2{ tri.v2.position.x , tri.v2.position.y };
+				if (HitTest_Triangle(pixelPosition, v0, v1, v2))
+					return true;
+			}
+			return false;
+		}
 
-		void Barycentric(const Vector2& pixel, const std::vector<Vertex>& verts , ColorRGB& outColor)
+		void Barycentric(const Vector2& pixel, const std::vector<Vertex>& verts, ColorRGB& outColor, float& outZDepth )
 		{
 			for (size_t i = 0; i < verts.size(); i += 3)
 			{
@@ -68,9 +80,17 @@ namespace dae
 
 				if (w0 >= 0.f && w1 >= 0.f && w2 >= 0.f)
 				{
+					//color
 					outColor = verts[i].color * w0 +
 					verts[i + 1].color * w1 +
 					verts[i + 2].color * w2;
+
+
+					//depth
+
+					outZDepth = verts[i].position.z * w0 +
+						verts[i + 1].position.z * w1 +
+						verts[i + 2].position.z * w2;
 					return; // stop here
 				}
 			}
