@@ -11,6 +11,80 @@ namespace dae
 	namespace Utils
 	{
 		//Just parses vertices and indices
+#pragma region TriangleMesh HitTest
+
+		bool HitTest_Triangle(const Vector2& pixelPosition, const Vector2& v0, const Vector2& v1, const Vector2& v2)
+		{
+			Vector2 e0 = v1 - v0;
+			Vector2 e1 = v2 - v1;
+			Vector2 e2 = v0 - v2;
+
+			Vector2 p0{ pixelPosition - v0 };
+			Vector2 p1{ pixelPosition - v1 };
+			Vector2 p2{ pixelPosition - v2 };
+
+			float cross0 =Vector2::Cross(e0, p0);
+			float cross1 = Vector2::Cross(e1 , p1);
+			float cross2 = Vector2::Cross(e2,p2);
+
+			float w0 = cross0 / 2 ;
+			float w1 = cross1 / 2 ;
+			float w2 = cross2 / 2 ;
+
+
+
+			bool inside = (cross0 >= 0.f && cross1 >= 0.f && cross2 >= 0.f) ||
+				(cross0 <= 0.f && cross1 <= 0.f && cross2 <= 0.f);
+
+			return inside;
+		}
+
+		bool HitTest_Triangle(const Vector2& pixelPosition , const std::vector<Vertex>& vertices_screen)
+		{
+			for (size_t i = 0; i < vertices_screen.size(); i += 3)
+			{
+				const Vector2 p0{ vertices_screen[i].position.x,     vertices_screen[i].position.y };
+				const Vector2 p1{ vertices_screen[i + 1].position.x, vertices_screen[i + 1].position.y };
+				const Vector2 p2{ vertices_screen[i + 2].position.x, vertices_screen[i + 2].position.y };
+
+				if(HitTest_Triangle(pixelPosition, p0, p1, p2)) return true;
+			}
+			return false;
+		};
+
+		Vector3 Barycentric(const Vector2& P, const Vector2& v0, const Vector2& v1, const Vector2& v2) 
+		{
+
+		
+			float area = Vector2::Cross(v1 - v0, v2 - v0); // total triangle area
+			float w0 = Vector2::Cross(v1 - P, v2 - P) / area;
+			float w1 = Vector2::Cross(v2 - P, v0 - P) / area;
+			float w2 = Vector2::Cross(v0 - P, v1 - P) / area;
+
+
+			Vector2 pInsideTriangle{ w0 * v0 + w1 * v1 + w2 * v2 };
+			return { w0, w1, w2 };
+		}
+
+		Vector3 Barycentric(const Vector2& pixelPosition, const std::vector<Vertex>& v)
+		{
+			for (size_t i = 0; i < v.size(); i += 3)
+			{
+				Vector2 p0{ v[i].position.x,     v[i].position.y };
+				Vector2 p1{ v[i + 1].position.x,   v[i + 1].position.y };
+				Vector2 p2{ v[i + 2].position.x,   v[i + 2].position.y };
+
+				Vector3 w = Barycentric(pixelPosition, p0, p1, p2);
+				if (w.x >= 0.f && w.y >= 0.f && w.z >= 0.f)
+					return w;   // Correct triangle found
+			}
+
+			// No triangle hit
+			return { -1, -1, -1 };
+		};
+#pragma endregion
+#pragma region NDC to World space
+#pragma endregion 
 #pragma warning(push)
 #pragma warning(disable : 4505) //Warning unreferenced local function
 		static bool ParseOBJ(const std::string& filename, std::vector<Vertex>& vertices, std::vector<uint32_t>& indices, bool flipAxisAndWinding = true)

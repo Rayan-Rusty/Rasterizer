@@ -46,6 +46,24 @@ namespace dae
 
 			//ViewMatrix => Matrix::CreateLookAtLH(...) [not implemented yet]
 			//DirectX Implementation => https://learn.microsoft.com/en-us/windows/win32/direct3d9/d3dxmatrixlookatlh
+
+			Vector3 forwardNormal{ forward.Normalized() };
+			//right = normalize(WorldUp X Forward)
+			Vector3 RightNormal{ Vector3::Cross({ 0 , 1 ,0 }, forwardNormal).Normalized() };
+			//Up = normalize(Forward X Right)
+			Vector3 UpNormal{ Vector3::Cross(forwardNormal, RightNormal).Normalized() };
+
+			invViewMatrix = Matrix{
+				RightNormal,
+				UpNormal,
+				forwardNormal,
+				origin
+			};
+
+			viewMatrix = invViewMatrix.Inverse();
+
+
+
 		}
 
 		void CalculateProjectionMatrix()
@@ -63,6 +81,64 @@ namespace dae
 			//Camera Update Logic
 			//...
 
+			//Keyboard Input
+			const uint8_t* pKeyboardState = SDL_GetKeyboardState(nullptr);
+			Vector3 moveDirection{ 0,0,0 };
+
+
+			const float speed{ 5.f };
+			if (pKeyboardState[SDL_SCANCODE_W])
+			{
+				moveDirection += forward;
+			}
+			else if (pKeyboardState[SDL_SCANCODE_S])
+			{
+				moveDirection -= forward;
+			}
+			else if (pKeyboardState[SDL_SCANCODE_A])
+			{
+				moveDirection -= right;
+			}
+			else if (pKeyboardState[SDL_SCANCODE_D])
+			{
+				moveDirection += right;
+			}
+
+			if (moveDirection.SqrMagnitude() > 0)
+			{
+				moveDirection.Normalize();
+				origin += moveDirection * speed * deltaTime;
+			}
+
+			//Mouse Input
+			int mouseX{}, mouseY{};
+			const uint32_t mouseState = SDL_GetRelativeMouseState(&mouseX, &mouseY);
+
+
+
+			const float rotationSpeed{ 0.05f };
+			if ((mouseState & SDL_BUTTON_LMASK) == SDL_BUTTON_LMASK)
+			{
+				totalYaw -= mouseX * rotationSpeed * deltaTime;
+			}
+
+			if ((mouseState & SDL_BUTTON_RMASK) == SDL_BUTTON_RMASK)
+			{
+				totalPitch -= mouseY * rotationSpeed * deltaTime;
+			}
+
+			const float pitchCos{ cos(totalPitch) };
+			const float pitchSin{ sin(totalPitch) };
+			const float yawCos{ cos(totalYaw) };
+			const float yawSin{ sin(totalYaw) };
+
+			const Matrix rotX{ Vector4{1, 0, 0, 0}, Vector4{0, pitchCos, pitchSin, 0}, Vector4{0, -pitchSin, pitchCos, 0},  Vector4{0, 0, 0, 1} };
+			const Matrix rotY{ Vector4{yawCos, 0, -yawSin, 0}, Vector4{0, 1, 0, 0}, Vector4{yawSin, 0, yawCos, 0},  Vector4{0, 0, 0, 1} };
+
+			const Matrix finalRotation{ rotX * rotY };
+
+			forward = finalRotation.TransformVector(Vector3::UnitZ);
+			forward.Normalize();
 			//Update Matrices
 			CalculateViewMatrix();
 			CalculateProjectionMatrix(); //Try to optimize this - should only be called once or when fov/aspectRatio changes
