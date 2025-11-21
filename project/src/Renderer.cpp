@@ -72,16 +72,31 @@ void Renderer::Render()
 	//@START
 	//Lock BackBuffer
 	SDL_LockSurface(m_pBackBuffer);
-	SDL_FillRect(m_pBackBuffer, nullptr, SDL_MapRGB(m_pBackBuffer->format, 0, 0, 0));
+	uint32_t clearColor = SDL_MapRGB(m_pBackBuffer->format, 100, 100, 100);
+	SDL_FillRect(m_pBackBuffer, nullptr, clearColor);
 	std::vector<Triangle> triangles;
 	//render rasterzier
 	for (size_t i = 0; i < vertices_screen.size(); i += 3)
 	{
 		Triangle tri{ vertices_screen[i], vertices_screen[i + 1], vertices_screen[i + 2] };
 
-		for (int px = 0; px < m_Width; ++px)
+		//bounding box variables
+		int xMin{ int(std::min({tri.v0.position.x,tri.v1.position.x,tri.v2.position.x})) };
+		int xMax{ int(std::max({tri.v0.position.x,tri.v1.position.x,tri.v2.position.x})) };
+
+		int yMin{ int(std::min({tri.v0.position.y,tri.v1.position.y,tri.v2.position.y})) };
+		int yMax{ int(std::max({tri.v0.position.y,tri.v1.position.y,tri.v2.position.y}))};
+
+
+		//clamp it within boundaries 
+		xMin = std::max(0, xMin);
+		yMin = std::max(0, yMin);
+
+		xMax = std::min(m_Width - 1, xMax);
+		yMax = std::min(m_Height - 1, yMax);
+		for (int px = xMin; px < xMax; ++px)
 		{
-			for (int py = 0; py < m_Height; ++py)
+			for (int py = yMin; py < yMax; ++py)
 			{
 				Vector2 pixelCenter{ float(px) + 0.5f, float(py) + 0.5f };
 				int idx = px + py * m_Width;
