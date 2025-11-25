@@ -52,7 +52,7 @@ namespace dae
 			return false;
 		};
 
-		bool HitTest_Triangle(const Vector2& pixelPosition, Triangle& tri)
+		bool HitTest_Triangle(const Vector2& pixelPosition, const Triangle& tri)
 		{
 
 			const Vector2 v0{ tri.v0.position.x , tri.v0.position.y };
@@ -64,7 +64,45 @@ namespace dae
 			return false;
 		}
 
-		void Barycentric(const Vector2& pixel, const Triangle& tri, ColorRGB& outColor, float& outZDepth )
+		Vector2 InterpolateUV(const Vector2& pixel, const Triangle& tri)
+		{
+			const Vector2 v0{ tri.v0.position.x , tri.v0.position.y };
+			const Vector2 v1{ tri.v1.position.x , tri.v1.position.y };
+			const Vector2 v2{ tri.v2.position.x , tri.v2.position.y };
+
+			float area = Vector2::Cross(v1 - v0, v2 - v0);
+			float w0 = Vector2::Cross(v1 - pixel, v2 - pixel) / area;
+			float w1 = Vector2::Cross(v2 - pixel, v0 - pixel) / area;
+			float w2 = Vector2::Cross(v0 - pixel, v1 - pixel) / area;
+
+
+
+			float invZ0{ 1.f / tri.v0.position.z };
+			float invZ1{ 1.f / tri.v1.position.z };
+			float invZ2{ 1.f / tri.v2.position.z };
+
+
+
+			Vector2 uv00{ tri.v0.uv * invZ0 };
+			Vector2 uv01{ tri.v1.uv * invZ1 };
+			Vector2 uv02{ tri.v2.uv * invZ2 };
+
+			Vector2 uvInterp = uv00 * w0 + uv01 * w1 + uv02 * w2;
+			float invZInterp =
+				invZ0 * w0 +
+				invZ1 * w1 +
+				invZ2 * w2;
+
+
+			Vector2 finalUV = uvInterp / invZInterp;
+
+			
+
+			return finalUV;
+		}
+
+
+		void Barycentric(const Vector2& pixel, const Triangle& tri, ColorRGB& outColor, float& outZDepth , Vector2& outUV)
 		{
 
 				const Vector2 v0{ tri.v0.position.x , tri.v0.position.y };
@@ -86,13 +124,85 @@ namespace dae
 
 					//depth
 
-					outZDepth = tri.v0.position.z * w0 +
-						tri.v1.position.z * w1 +
-						tri.v2.position.z * w2;
+					float invZ0 = 1.f / tri.v0.position.z;
+					float invZ1 = 1.f / tri.v1.position.z;
+					float invZ2 = 1.f / tri.v2.position.z;
+
+					float invZInterp =
+						invZ0 * w0 +
+						invZ1 * w1 +
+						invZ2 * w2;
+
+					outZDepth = 1.f / std::max(invZInterp, 0.0001f); // avoid division by zero
+					
+					// uv
+					Vector2 uv0 = tri.v0.uv * invZ0;
+					Vector2 uv1 = tri.v1.uv * invZ1;
+					Vector2 uv2 = tri.v2.uv * invZ2;
+
+					Vector2 uvInterp =
+						uv0 * w0 +
+						uv1 * w1 +
+						uv2 * w2;
+
+					outUV = uvInterp / invZInterp;
+
+					outUV.x = std::clamp(outUV.x, 0.f, 1.f);
+					outUV.y = std::clamp(outUV.y, 0.f, 1.f);
 					return; // stop here
 				}
 
 		};
+
+		
+
+		std::vector<Triangle> TriangleTopology(const Mesh& mesh)
+		{
+			std::vector<Triangle> triangles;
+
+			if (mesh.primitiveTopology == PrimitiveTopology::TriangleStrip)
+			{
+				for (int i = 2; i < mesh.indices.size(); i++)
+				{
+					uint32_t i0{ mesh.indices[i - 2] };
+					uint32_t i1{ mesh.indices[i -1] };
+					uint32_t i2{ mesh.indices[i] };
+
+					int triIndex{ i - 2 };
+
+					if (i % 2 != 0)
+					{
+						std::swap(i1, i2);
+					}
+
+					Triangle tri{ mesh.vertices[i0] ,mesh.vertices[i1] , mesh.vertices[i2] };
+					triangles.push_back(tri);
+				}
+			}
+			
+			if(mesh.primitiveTopology == PrimitiveTopology::TriangleList)
+			{
+				for (size_t i = 0; i < mesh.indices.size(); i += 3)
+				{
+					uint32_t i0 = mesh.indices[i];
+					uint32_t i1 = mesh.indices[i + 1];
+					uint32_t i2 = mesh.indices[i + 2];
+
+					Triangle tri;
+					tri.v0 = mesh.vertices[i0];
+					tri.v1 = mesh.vertices[i1];
+					tri.v2 = mesh.vertices[i2];
+
+					triangles.push_back(tri);
+				}
+
+			}
+
+			return triangles;
+
+		}
+
+
 #pragma endregion
 #pragma region NDC to World space
 #pragma endregion 

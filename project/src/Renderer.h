@@ -31,6 +31,7 @@ namespace dae
 		bool SaveBufferToImage() const;
 
 		void VertexTransformationFunction(const std::vector<Vertex>& vertices_in, std::vector<Vertex>& vertices_out) const;
+		void VertexTransformationFunction(std::vector<Vertex>& vertices) const;
 
 	private:
 		SDL_Window* m_pWindow{};
@@ -43,6 +44,8 @@ namespace dae
 
 		Camera m_Camera{};
 
+
+		Texture* m_pTexture{ nullptr };
 		int m_Width{};
 		int m_Height{};
 	};

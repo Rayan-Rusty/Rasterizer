@@ -86,7 +86,7 @@ namespace dae
 			Vector3 moveDirection{ 0,0,0 };
 
 
-			const float speed{ 5.f };
+			const float speed{ 10.f };
 			if (pKeyboardState[SDL_SCANCODE_W])
 			{
 				moveDirection += forward;
@@ -116,7 +116,7 @@ namespace dae
 
 
 
-			const float rotationSpeed{ 0.05f };
+			const float rotationSpeed{ 0.1f };
 			if ((mouseState & SDL_BUTTON_LMASK) == SDL_BUTTON_LMASK)
 			{
 				totalYaw -= mouseX * rotationSpeed * deltaTime;
