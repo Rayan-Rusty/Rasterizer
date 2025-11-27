@@ -32,7 +32,7 @@ Renderer::Renderer(SDL_Window* pWindow) :
 
 
 	//Initialize Camera
-	m_Camera.Initialize(60.f, { .0f,.0f,-10.f });
+	m_Camera.Initialize(60.f, { .0f,.0f,-10.f } , m_Width , m_Height);
 }
 
 Renderer::~Renderer()
@@ -117,14 +117,10 @@ void Renderer::Render()
 	{
 		mesh.vertices_out.resize(mesh.vertices.size());
 
-		std::vector<Vertex_Out> vertices_screenMesh;
 
-		vertices_screenMesh.resize(mesh.vertices.size());
 
 		//change them into spacevertex
-		VertexTransformationFunction(mesh.vertices);
-
-		mesh.vertices_out = vertices_screenMesh;
+		VertexTransformationFunction(mesh.vertices , mesh.vertices_out);
 
 		triangles = Utils::TriangleTopology(mesh);
 
@@ -168,8 +164,10 @@ void Renderer::Render()
 				float pixelDepth = m_pDepthBufferPixels[idx];
 				ColorRGB finalColor{ 0.f, 0.f, 0.f };
 				Vector2 uv;
-				if (Utils::HitTest_Triangle(pixelCenter, tri))
+				if (Utils::HitTest_Triangle(pixelCenter, tri) && Utils::FrustumCulling(tri))
 				{
+
+
 					Utils::Barycentric(pixelCenter, tri, finalColor, pixelDepth , uv);
 
 
@@ -214,48 +212,51 @@ void Renderer::Render()
 	SDL_UpdateWindowSurface(m_pWindow);
 }
 
-void Renderer::VertexTransformationFunction(const std::vector<Vertex>& vertices_in, std::vector<Vertex>& vertices_out) const
+void Renderer::VertexTransformationFunction(const std::vector<Vertex>& vertices_in, std::vector<Vertex_Out>& vertices_out) const
 {
+
+	vertices_out.resize(vertices_in.size());
+
+
+	Matrix worldMatrix = Matrix::CreateIdentity();
+
+	Matrix WorldViewProjectionMatrix = worldMatrix * m_Camera.viewMatrix * m_Camera.projectionMatrix;
 	for (size_t i{ 0 }; i < vertices_in.size(); i++)
 	{
-		//world to view space
-		Vector3 WorldToView = m_Camera.viewMatrix.TransformPoint(vertices_in[i].position);
 
-		//view space to projected??	+ fov applied
-		const float aspectRatio = static_cast<float>(m_Width) / static_cast<float>(m_Height);
-		Vector3 projected;
-		projected.x = WorldToView.x / (WorldToView.z * m_Camera.fov * aspectRatio);
-		projected.y = WorldToView.y / (WorldToView.z * m_Camera.fov);
-		projected.z = WorldToView.z;
+
+		Vector4 clipPos = WorldViewProjectionMatrix.TransformPoint(Vector4{ vertices_in[i].position.x, vertices_in[i].position.y,
+																			vertices_in[i].position.z, 1.0f });
+
+
+		Vector4 ndcPos;
+		ndcPos.x = clipPos.x / clipPos.w;
+		ndcPos.y = clipPos.y / clipPos.w;
+		ndcPos.z = clipPos.z / clipPos.w;
+		ndcPos.w = clipPos.w;
+
+
+		vertices_out[i].position = ndcPos;
+
 
 
 		//NDC to Screenspace
-		vertices_out[i].position.x = ((projected.x + 1.f) / 2) * m_Width;
-		vertices_out[i].position.y = ((1.f - projected.y) / 2) * m_Height;
-		vertices_out[i].position.z = projected.z;
+		vertices_out[i].position.x = ((ndcPos.x + 1.f) / 2) * m_Width;
+		vertices_out[i].position.y = ((1.f - ndcPos.y) / 2) * m_Height;
+		vertices_out[i].position.z = ndcPos.z;
+		vertices_out[i].position.w = clipPos.w;
 
 		vertices_out[i].color = vertices_in[i].color;
+		vertices_out[i].uv = vertices_in[i].uv;
+		vertices_out[i].normal = vertices_in[i].normal;
+		vertices_out[i].tangent = vertices_in[i].tangent;
+		vertices_out[i].viewDirection = vertices_in[i].viewDirection;
+
+
 	};
 }
 
-void Renderer::VertexTransformationFunction(std::vector<Vertex>& vertices) const
-{
-	for (size_t i = 0; i < vertices.size(); i++)
-	{
-		Vector3 WorldToView = m_Camera.viewMatrix.TransformPoint(vertices[i].position);
 
-		const float aspectRatio = float(m_Width) / float(m_Height);
-		Vector3 projected;
-		projected.x = WorldToView.x / (WorldToView.z * m_Camera.fov * aspectRatio);
-		projected.y = WorldToView.y / (WorldToView.z * m_Camera.fov);
-		projected.z = WorldToView.z;
-
-		vertices[i].position.x = ((projected.x + 1.f) / 2) * m_Width;
-		vertices[i].position.y = ((1.f - projected.y) / 2) * m_Height;
-		vertices[i].position.z = projected.z;
-		// color stays the same
-	}
-}
 
 bool Renderer::SaveBufferToImage() const
 {

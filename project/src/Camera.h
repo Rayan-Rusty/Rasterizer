@@ -29,8 +29,14 @@ namespace dae
 
 		Matrix invViewMatrix{};
 		Matrix viewMatrix{};
+		Matrix projectionMatrix{};
 
-		void Initialize(float _fovAngle = 90.f, Vector3 _origin = {0.f,0.f,0.f})
+		float near{ 1.f };
+		float far{ 1000.f };
+		int screenWidth{ 640 };
+		int screenHeight{ 480 };
+
+		void Initialize(float _fovAngle = 90.f, Vector3 _origin = {0.f,0.f,0.f}, int _screenWidth = 640, int _screenHeight = 480)
 		{
 			fovAngle = _fovAngle;
 			fov = tanf((fovAngle * TO_RADIANS) / 2.f);
@@ -72,6 +78,25 @@ namespace dae
 
 			//ProjectionMatrix => Matrix::CreatePerspectiveFovLH(...) [not implemented yet]
 			//DirectX Implementation => https://learn.microsoft.com/en-us/windows/win32/direct3d9/d3dxmatrixperspectivefovlh
+			const float aspectRatio = float(screenWidth) / float(screenHeight);
+
+			float xScale = 1.0f / (aspectRatio * fov); 
+			float yScale = 1.0f / fov;
+
+
+			float A{ far / (far - near) };
+			float B{ -(far * near) / (far - near)};
+
+
+			Matrix tempMatrix = Matrix{
+				Vector4{xScale , 0 , 0 ,0},
+				Vector4{0 , yScale, 0 ,0},
+				Vector4{0, 0 , A ,1},
+				Vector4{0, 0 , B ,0}
+			};
+
+			
+			projectionMatrix = tempMatrix;
 		}
 
 		void Update(Timer* pTimer)

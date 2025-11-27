@@ -4,7 +4,7 @@
 #include "Maths.h"
 #include "DataTypes.h"
 
-#define DISABLE_OBJ
+//#define DISABLE_OBJ
 
 namespace dae
 {
@@ -30,7 +30,6 @@ namespace dae
 			float w0 = cross0 / 2 ;
 			float w1 = cross1 / 2 ;
 			float w2 = cross2 / 2 ;
-
 
 
 			bool inside = (cross0 >= 0.f && cross1 >= 0.f && cross2 >= 0.f) ||
@@ -122,33 +121,35 @@ namespace dae
 						tri.v2.color * w2;
 
 
-					//depth
+					//uv
 
-					float invZ0 = 1.f / tri.v0.position.z;
-					float invZ1 = 1.f / tri.v1.position.z;
-					float invZ2 = 1.f / tri.v2.position.z;
+					float invW0 = 1.f / tri.v0.position.w;
+					float invW1 = 1.f / tri.v1.position.w;
+					float invW2 = 1.f / tri.v2.position.w;
 
-					float invZInterp =
-						invZ0 * w0 +
-						invZ1 * w1 +
-						invZ2 * w2;
 
-					outZDepth = 1.f / std::max(invZInterp, 0.0001f); // avoid division by zero
-					
-					// uv
-					Vector2 uv0 = tri.v0.uv * invZ0;
-					Vector2 uv1 = tri.v1.uv * invZ1;
-					Vector2 uv2 = tri.v2.uv * invZ2;
+					float invWInterp =
+						invW0 * w0 +
+						invW1 * w1+
+						invW2 * w2;
 
-					Vector2 uvInterp =
-						uv0 * w0 +
-						uv1 * w1 +
-						uv2 * w2;
+					Vector2 uvInterp{tri.v0.uv * (invW0 * w0) + tri.v1.uv * (invW1 * w1) + tri.v2.uv * (invW2 * w2) };
 
-					outUV = uvInterp / invZInterp;
+
+					outUV = uvInterp / invWInterp;
 
 					outUV.x = std::clamp(outUV.x, 0.f, 1.f);
 					outUV.y = std::clamp(outUV.y, 0.f, 1.f);
+					
+					//deptj
+
+					float zOverW0{ tri.v0.position.z / tri.v0.position.w };
+					float zOverW1{ tri.v1.position.z / tri.v1.position.w };
+					float zOverW2{ tri.v2.position.z / tri.v2.position.w};
+
+					outZDepth = { zOverW0 * w0 + zOverW1 * w1 + zOverW2 * w2 };
+
+
 					return; // stop here
 				}
 
@@ -175,7 +176,7 @@ namespace dae
 						std::swap(i1, i2);
 					}
 
-					Triangle tri{ mesh.vertices[i0] ,mesh.vertices[i1] , mesh.vertices[i2] };
+					Triangle tri{ mesh.vertices_out[i0] ,mesh.vertices_out[i1] , mesh.vertices_out[i2] };
 					triangles.push_back(tri);
 				}
 			}
@@ -189,9 +190,9 @@ namespace dae
 					uint32_t i2 = mesh.indices[i + 2];
 
 					Triangle tri;
-					tri.v0 = mesh.vertices[i0];
-					tri.v1 = mesh.vertices[i1];
-					tri.v2 = mesh.vertices[i2];
+					tri.v0 = mesh.vertices_out[i0];
+					tri.v1 = mesh.vertices_out[i1];
+					tri.v2 = mesh.vertices_out[i2];
 
 					triangles.push_back(tri);
 				}
@@ -202,7 +203,28 @@ namespace dae
 
 		}
 
+		bool FrustumCulling(const Triangle& tri)
+		{
 
+			const Vector4 v0{ tri.v0.position.x , tri.v0.position.y ,tri.v0.position.z , tri.v0.position.w};
+			const Vector4 v1{ tri.v1.position.x , tri.v1.position.y ,tri.v1.position.z , tri.v1.position.w};
+			const Vector4 v2{ tri.v2.position.x , tri.v2.position.y ,tri.v2.position.z , tri.v2.position.w};
+			
+
+			if (v0.x > -v0.w|| v1.x > -v1.w|| v2.x > -v2.w) return true; 
+			if (v0.y > -v0.w|| v1.y > -v1.w|| v2.y > -v2.w) return true;
+			if (v0.z > -v0.w|| v1.z > -v1.w|| v2.z > -v2.w) return true;
+
+
+
+			if (v0.x < v0.w|| v1.x < v1.w|| v2.x < v2.w) return true;
+			if (v0.y < v0.w|| v1.y < v1.w|| v2.y < v2.w) return true;
+			if (v0.z < v0.w|| v1.z < v1.w|| v2.z < v2.w) return true;
+
+
+
+			return false;
+		}
 #pragma endregion
 #pragma region NDC to World space
 #pragma endregion 
