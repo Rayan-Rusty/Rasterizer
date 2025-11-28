@@ -205,25 +205,21 @@ namespace dae
 
 		bool FrustumCulling(const Triangle& tri)
 		{
+			const Vector4& v0 = tri.v0.clipPosition;
+			const Vector4& v1 = tri.v1.clipPosition;
+			const Vector4& v2 = tri.v2.clipPosition;
 
-			const Vector4 v0{ tri.v0.position.x , tri.v0.position.y ,tri.v0.position.z , tri.v0.position.w};
-			const Vector4 v1{ tri.v1.position.x , tri.v1.position.y ,tri.v1.position.z , tri.v1.position.w};
-			const Vector4 v2{ tri.v2.position.x , tri.v2.position.y ,tri.v2.position.z , tri.v2.position.w};
-			
+			// left/right
+			if (v0.x < -v0.w && v1.x < -v1.w && v2.x < -v2.w) return false;
+			if (v0.x > v0.w && v1.x > v1.w && v2.x > v2.w) return false;
+			// bottom/top
+			if (v0.y < -v0.w && v1.y < -v1.w && v2.y < -v2.w) return false;
+			if (v0.y > v0.w && v1.y > v1.w && v2.y > v2.w) return false;
+			// near/far
+			if (v0.z < 0.f && v1.z < 0.f && v2.z < 0.f)  return false;
+			if (v0.z > v0.w && v1.z > v1.w && v2.z > v2.w) return false;
 
-			if (v0.x > -v0.w|| v1.x > -v1.w|| v2.x > -v2.w) return true; 
-			if (v0.y > -v0.w|| v1.y > -v1.w|| v2.y > -v2.w) return true;
-			if (v0.z > -v0.w|| v1.z > -v1.w|| v2.z > -v2.w) return true;
-
-
-
-			if (v0.x < v0.w|| v1.x < v1.w|| v2.x < v2.w) return true;
-			if (v0.y < v0.w|| v1.y < v1.w|| v2.y < v2.w) return true;
-			if (v0.z < v0.w|| v1.z < v1.w|| v2.z < v2.w) return true;
-
-
-
-			return false;
+			return true;
 		}
 #pragma endregion
 #pragma region NDC to World space

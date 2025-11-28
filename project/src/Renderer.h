@@ -45,7 +45,6 @@ namespace dae
 
 		Camera m_Camera{};
 
-
 		Texture* m_pTexture{ nullptr };
 		int m_Width{};
 		int m_Height{};

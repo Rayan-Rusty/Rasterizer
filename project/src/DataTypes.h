@@ -17,6 +17,7 @@ namespace dae
 	struct Vertex_Out
 	{
 		Vector4 position{};
+		Vector4 clipPosition{};
 		ColorRGB color{ colors::White };
 		Vector2 uv{};
 		Vector3 normal{};
