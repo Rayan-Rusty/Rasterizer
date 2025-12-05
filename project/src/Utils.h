@@ -23,13 +23,13 @@ namespace dae
 			Vector2 p1{ pixelPosition - v1 };
 			Vector2 p2{ pixelPosition - v2 };
 
-			float cross0 =Vector2::Cross(e0, p0);
-			float cross1 = Vector2::Cross(e1 , p1);
-			float cross2 = Vector2::Cross(e2,p2);
+			float cross0 = Vector2::Cross(e0, p0);
+			float cross1 = Vector2::Cross(e1, p1);
+			float cross2 = Vector2::Cross(e2, p2);
 
-			float w0 = cross0 / 2 ;
-			float w1 = cross1 / 2 ;
-			float w2 = cross2 / 2 ;
+			float w0 = cross0 / 2;
+			float w1 = cross1 / 2;
+			float w2 = cross2 / 2;
 
 
 			bool inside = (cross0 >= 0.f && cross1 >= 0.f && cross2 >= 0.f) ||
@@ -38,7 +38,7 @@ namespace dae
 			return inside;
 		}
 
-		bool HitTest_Triangle(const Vector2& pixelPosition , const std::vector<Vertex>& verts)
+		bool HitTest_Triangle(const Vector2& pixelPosition, const std::vector<Vertex>& verts)
 		{
 			for (size_t i = 0; i < verts.size(); i += 3)
 			{
@@ -46,7 +46,7 @@ namespace dae
 				const Vector2 v1{ verts[i + 1].position.x, verts[i + 1].position.y };
 				const Vector2 v2{ verts[i + 2].position.x, verts[i + 2].position.y };
 
-				if(HitTest_Triangle(pixelPosition, v0, v1, v2)) return true;
+				if (HitTest_Triangle(pixelPosition, v0, v1, v2)) return true;
 			}
 			return false;
 		};
@@ -95,67 +95,65 @@ namespace dae
 
 			Vector2 finalUV = uvInterp / invZInterp;
 
-			
+
 
 			return finalUV;
 		}
 
 
-		void Barycentric(const Vector2& pixel, const Triangle& tri, ColorRGB& outColor, float& outZDepth , Vector2& outUV)
+		void BarycentricAndDepthAndUvAndNormals(const Vector2& pixel, const Triangle& tri, const float& w0, const float& w1, const float& w2, ColorRGB& outColor, float& outZDepth, Vector2& outUV, Vertex_Out& outNormal)
 		{
 
-				const Vector2 v0{ tri.v0.position.x , tri.v0.position.y };
-				const Vector2 v1{ tri.v1.position.x , tri.v1.position.y };
-				const Vector2 v2{ tri.v2.position.x , tri.v2.position.y };
+			const Vector2 v0{ tri.v0.position.x , tri.v0.position.y };
+			const Vector2 v1{ tri.v1.position.x , tri.v1.position.y };
+			const Vector2 v2{ tri.v2.position.x , tri.v2.position.y };
 
-				float area = Vector2::Cross(v1 - v0, v2 - v0);
-				float w0 = Vector2::Cross(v1 - pixel, v2 - pixel) / area;
-				float w1 = Vector2::Cross(v2 - pixel, v0 - pixel) / area;
-				float w2 = Vector2::Cross(v0 - pixel, v1 - pixel) / area;
-
-				if (w0 >= 0.f && w1 >= 0.f && w2 >= 0.f)
-				{
-					//color
-					outColor = tri.v0.color * w0 +
-						tri.v1.color * w1 +
-						tri.v2.color * w2;
+			if (w0 >= 0.f && w1 >= 0.f && w2 >= 0.f)
+			{
+				//color
+				outColor = tri.v0.color * w0 +
+					tri.v1.color * w1 +
+					tri.v2.color * w2;
 
 
-					//uv
+				//uv
 
-					float invW0 = 1.f / tri.v0.position.w;
-					float invW1 = 1.f / tri.v1.position.w;
-					float invW2 = 1.f / tri.v2.position.w;
-
-
-					float invWInterp =
-						invW0 * w0 +
-						invW1 * w1+
-						invW2 * w2;
-
-					Vector2 uvInterp{tri.v0.uv * (invW0 * w0) + tri.v1.uv * (invW1 * w1) + tri.v2.uv * (invW2 * w2) };
+				float invW0 = 1.f / tri.v0.position.w;
+				float invW1 = 1.f / tri.v1.position.w;
+				float invW2 = 1.f / tri.v2.position.w;
 
 
-					outUV = uvInterp / invWInterp;
+				float invWInterp =
+					invW0 * w0 +
+					invW1 * w1 +
+					invW2 * w2;
 
-					outUV.x = std::clamp(outUV.x, 0.f, 1.f);
-					outUV.y = std::clamp(outUV.y, 0.f, 1.f);
-					
-					//deptj
-
-					float zOverW0{ tri.v0.position.z / tri.v0.position.w };
-					float zOverW1{ tri.v1.position.z / tri.v1.position.w };
-					float zOverW2{ tri.v2.position.z / tri.v2.position.w};
-
-					outZDepth = { zOverW0 * w0 + zOverW1 * w1 + zOverW2 * w2 };
+				Vector2 uvInterp{ tri.v0.uv * (invW0 * w0) + tri.v1.uv * (invW1 * w1) + tri.v2.uv * (invW2 * w2) };
 
 
-					return; // stop here
-				}
+				outUV = uvInterp / invWInterp;
+
+				outUV.x = std::clamp(outUV.x, 0.f, 1.f);
+				outUV.y = std::clamp(outUV.y, 0.f, 1.f);
+
+				//deptj
+				float zOverW0 = tri.v0.position.z / tri.v0.position.w;
+				float zOverW1 = tri.v1.position.z / tri.v1.position.w;
+				float zOverW2 = tri.v2.position.z / tri.v2.position.w;
+				outZDepth = w0 * zOverW0 + w1 * zOverW1 + w2 * zOverW2;
+
+
+				outNormal.normal = (tri.v0.normal * w0 + tri.v1.normal * w1 + tri.v2.normal * w2).Normalized();
+				outNormal.color = tri.v0.color * w0 + tri.v1.color * w1 + tri.v2.color * w2;
+				outNormal.uv = tri.v0.uv * w0 + tri.v1.uv * w1 + tri.v2.uv * w2;
+				outNormal.position = tri.v0.position * w0 + tri.v1.position * w1 + tri.v2.position * w2;
+
+				return; // stop here
+			}
 
 		};
 
-		
+
 
 		std::vector<Triangle> TriangleTopology(const Mesh& mesh)
 		{
@@ -166,7 +164,7 @@ namespace dae
 				for (int i = 2; i < mesh.indices.size(); i++)
 				{
 					uint32_t i0{ mesh.indices[i - 2] };
-					uint32_t i1{ mesh.indices[i -1] };
+					uint32_t i1{ mesh.indices[i - 1] };
 					uint32_t i2{ mesh.indices[i] };
 
 					int triIndex{ i - 2 };
@@ -180,8 +178,8 @@ namespace dae
 					triangles.push_back(tri);
 				}
 			}
-			
-			if(mesh.primitiveTopology == PrimitiveTopology::TriangleList)
+
+			if (mesh.primitiveTopology == PrimitiveTopology::TriangleList)
 			{
 				for (size_t i = 0; i < mesh.indices.size(); i += 3)
 				{
@@ -221,6 +219,69 @@ namespace dae
 
 			return true;
 		}
+
+		static ColorRGB Phong(float ks, float exp, const Vertex_Out& v)
+		{
+
+			// l = light direction toward surface
+			// v = view direction toward camera
+			// n = surface normal (world space)
+			Vector3 vDir = v.viewDirection; // toward camera
+			const Vector3 lightDir{ .577f, -.577f, .577f }; // normalized light
+			const Vector3 n{ v.normal };
+			Vector3 reflect{ Vector3::Reflect(-lightDir, n)};
+			float angle = std::max(Vector3::Dot(reflect, vDir), 0.f);
+
+			const float  phongReflection{ (ks * powf(angle, exp)) };
+			return { phongReflection,phongReflection, phongReflection };
+		}
+
+		ColorRGB pixelShading(const Vertex_Out& v)
+		{
+			const float kd{ 7.f };
+			const Vector3 lightDir{ .577f, -.577f, .577f }; 
+			Vector3 N = v.normal.Normalized();
+			float NdotL = std::max(Vector3::Dot(N, -lightDir), 0.f); // N·L (observed area)
+
+			// Lambert diffuse with texture color included 
+			ColorRGB diffuse = v.color * (kd / PI) * NdotL;
+
+			return diffuse;
+		}
+
+		float ObservedArea(const Vertex_Out& v)
+		{
+
+			const Vector3 lightDir{ .577f, -.577f, .577f }; // normalized light
+			Vector3 n = v.normal;
+			float NdotL = std::max(Vector3::Dot(n, -lightDir), 0.f);
+			return NdotL;
+		}
+
+		Vector3 SampleNormal(const Texture* textureMap, const Vector2& uv)
+		{
+			ColorRGB nMap = textureMap->Sample(uv); // 0-1
+			Vector3 n;
+			n.x = 2.f * nMap.r - 1.f;
+			n.y = 2.f * nMap.g - 1.f;
+			n.z = 2.f * nMap.b - 1.f;
+			return n;
+		}
+
+		ColorRGB GetRadiance(const Light& light)
+		{
+			// Directional light has constant radiance — no distance falloff
+			return light.color * light.intensity;
+		}
+
+		float Remap(float value)
+		{
+			const float min{ 0.985f };
+			const float max{ 1.f };
+			float t = (value - min) / (max - min);
+			return std::clamp(t, min, max);
+		}
+
 #pragma endregion
 #pragma region NDC to World space
 #pragma endregion 
@@ -326,7 +387,7 @@ namespace dae
 					}
 
 					indices.push_back(tempIndices[0]);
-					if (flipAxisAndWinding) 
+					if (flipAxisAndWinding)
 					{
 						indices.push_back(tempIndices[2]);
 						indices.push_back(tempIndices[1]);
@@ -372,7 +433,7 @@ namespace dae
 			{
 				v.tangent = Vector3::Reject(v.tangent, v.normal).Normalized();
 
-				if(flipAxisAndWinding)
+				if (flipAxisAndWinding)
 				{
 					v.position.z *= -1.f;
 					v.normal.z *= -1.f;

@@ -7,7 +7,7 @@ namespace dae
 	struct Vertex
 	{
 		Vector3 position{};
-		ColorRGB color{colors::White};
+		ColorRGB color{ colors::White };
 		Vector2 uv{}; //W2
 		Vector3 normal{}; //W4
 		Vector3 tangent{}; //W4
@@ -22,6 +22,9 @@ namespace dae
 		Vector2 uv{};
 		Vector3 normal{};
 		Vector3 tangent{};
+		Vector3 binormal{};
+
+
 		Vector3 viewDirection{};
 	};
 
@@ -46,5 +49,12 @@ namespace dae
 		Vertex_Out v0;
 		Vertex_Out v1;
 		Vertex_Out v2;
+	};
+
+	struct Light
+	{
+		Vector3 direction;  // must be normalized
+		ColorRGB color;
+		float intensity;
 	};
 }

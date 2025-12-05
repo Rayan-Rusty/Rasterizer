@@ -11,18 +11,19 @@ namespace dae
 	struct Camera final
 	{
 		Camera() = default;
-		Camera(const Vector3& _origin, float _fovAngle):
-			origin{_origin},
-			fovAngle{_fovAngle}
-		{}
+		Camera(const Vector3& _origin, float _fovAngle) :
+			origin{ _origin },
+			fovAngle{ _fovAngle }
+		{
+		}
 
 		Vector3 origin{};
-		float fovAngle{90.f};
+		float fovAngle{ 45.f };
 		float fov{ tanf((fovAngle * TO_RADIANS) / 2.f) };
 
-		Vector3 forward{Vector3::UnitZ};
-		Vector3 up{Vector3::UnitY};
-		Vector3 right{Vector3::UnitX};
+		Vector3 forward{ Vector3::UnitZ };
+		Vector3 up{ Vector3::UnitY };
+		Vector3 right{ Vector3::UnitX };
 
 		float totalPitch{};
 		float totalYaw{};
@@ -36,7 +37,7 @@ namespace dae
 		int screenWidth{ 640 };
 		int screenHeight{ 480 };
 
-		void Initialize(float _fovAngle = 90.f, Vector3 _origin = {0.f,0.f,0.f}, int _screenWidth = 640, int _screenHeight = 480)
+		void Initialize(float _fovAngle = 90.f, Vector3 _origin = { 0.f,0.f,0.f }, int _screenWidth = 640, int _screenHeight = 480)
 		{
 			fovAngle = _fovAngle;
 			fov = tanf((fovAngle * TO_RADIANS) / 2.f);
@@ -80,12 +81,12 @@ namespace dae
 			//DirectX Implementation => https://learn.microsoft.com/en-us/windows/win32/direct3d9/d3dxmatrixperspectivefovlh
 			const float aspectRatio = float(screenWidth) / float(screenHeight);
 
-			float xScale = 1.0f / (aspectRatio * fov); 
+			float xScale = 1.0f / (aspectRatio * fov);
 			float yScale = 1.0f / fov;
 
 
 			float A{ far / (far - near) };
-			float B{ -(far * near) / (far - near)};
+			float B{ -(far * near) / (far - near) };
 
 
 			Matrix tempMatrix = Matrix{
@@ -95,7 +96,7 @@ namespace dae
 				Vector4{0, 0 , B ,0}
 			};
 
-			
+
 			projectionMatrix = tempMatrix;
 		}
 
@@ -142,14 +143,31 @@ namespace dae
 
 
 			const float rotationSpeed{ 0.1f };
-			if ((mouseState & SDL_BUTTON_LMASK) == SDL_BUTTON_LMASK)
-			{
-				totalYaw -= mouseX * rotationSpeed * deltaTime;
-			}
-
+			//RMB + Mouse Move
 			if ((mouseState & SDL_BUTTON_RMASK) == SDL_BUTTON_RMASK)
 			{
-				totalPitch -= mouseY * rotationSpeed * deltaTime;
+				totalYaw -= mouseX * rotationSpeed * deltaTime;   
+				totalPitch -= mouseY * rotationSpeed * deltaTime;   
+			}
+
+			//  Move forward/backward
+			if ((mouseState & SDL_BUTTON_LMASK) == SDL_BUTTON_LMASK &&
+				!(mouseState & SDL_BUTTON_RMASK))
+			{
+				origin += forward * (-mouseY * speed * deltaTime); 
+			}
+
+			// Move world up/down
+			if ((mouseState & SDL_BUTTON_LMASK) && (mouseState & SDL_BUTTON_RMASK))
+			{
+				origin.y -= mouseY * speed * deltaTime; 
+			}
+
+			//Rotate yaw ---
+			if ((mouseState & SDL_BUTTON_LMASK) == SDL_BUTTON_LMASK &&
+				!(mouseState & SDL_BUTTON_RMASK))
+			{
+				totalYaw -= mouseX * rotationSpeed * deltaTime;
 			}
 
 			const float pitchCos{ cos(totalPitch) };
@@ -164,9 +182,11 @@ namespace dae
 
 			forward = finalRotation.TransformVector(Vector3::UnitZ);
 			forward.Normalize();
+			up = Vector3::Cross(forward, right).Normalized();
+			right = Vector3::Cross(Vector3::UnitY, forward).Normalized(); 
 			//Update Matrices
 			CalculateViewMatrix();
-			CalculateProjectionMatrix(); //Try to optimize this - should only be called once or when fov/aspectRatio changes
+			CalculateProjectionMatrix(); 
 		}
 	};
 }
