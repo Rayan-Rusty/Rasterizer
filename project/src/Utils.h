@@ -11,12 +11,6 @@ namespace dae
 	namespace Utils
 	{
 		//Just parses vertices and indices
-#pragma region TriangleMesh HitTest
-
-		
-
-
-
 
 
 
@@ -196,11 +190,7 @@ namespace dae
 			const float max{ 1.f };
 			float t = (value - min) / (max - min);
 			return std::clamp(t, min, max);
-		}
-
-#pragma endregion
-#pragma region NDC to World space
-#pragma endregion 
+		} 
 #pragma warning(push)
 #pragma warning(disable : 4505) //Warning unreferenced local function
 		static bool ParseOBJ(const std::string& filename, std::vector<Vertex>& vertices, std::vector<uint32_t>& indices, bool flipAxisAndWinding = true)

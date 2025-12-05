@@ -242,19 +242,19 @@ void Renderer::VertexTransformationFunction(const std::vector<Vertex>& vertices_
 	for (size_t i{ 0 }; i < vertices_in.size(); i++)
 	{
 
-		//transform to
+		// Transform the vertex position from model space to world space
 		Vector4 worldPos = worldMatrix.TransformPoint(Vector4{ vertices_in[i].position.x,
 													   vertices_in[i].position.y,
 													   vertices_in[i].position.z,
 													   1.0f });
 
-		//transform 
+		// Transform the vertex to clip space (world -> view -> projection)
 		Vector4 clipPos = WorldViewProjectionMatrix.TransformPoint(Vector4{ vertices_in[i].position.x, vertices_in[i].position.y,
 																			vertices_in[i].position.z, 1.0f });
 
 
 
-		//NDC to Screenspace
+		// Convert clip space to NDC
 		Vector4 ndcPos;
 		ndcPos.x = clipPos.x / clipPos.w;
 		ndcPos.y = clipPos.y / clipPos.w;
@@ -266,16 +266,12 @@ void Renderer::VertexTransformationFunction(const std::vector<Vertex>& vertices_
 		//store everything
 		vertices_out[i].position = ndcPos;
 		vertices_out[i].clipPosition = clipPos;
-
 		vertices_out[i].position.x = ((ndcPos.x + 1.f) / 2) * m_Width;
 		vertices_out[i].position.y = ((1.f - ndcPos.y) / 2) * m_Height;
 		vertices_out[i].position.z = clipPos.z;
 		vertices_out[i].position.w = clipPos.w;
-
 		vertices_out[i].color = vertices_in[i].color;
 		vertices_out[i].uv = vertices_in[i].uv;
-
-
 		vertices_out[i].viewDirection = (m_Camera.origin - worldPos);
 		vertices_out[i].normal = worldMatrix.TransformVector(vertices_in[i].normal);
 		vertices_out[i].tangent = worldMatrix.TransformVector(vertices_in[i].tangent);
