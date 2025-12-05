@@ -57,7 +57,7 @@ void Renderer::Update(Timer* pTimer)
 {
 	m_Camera.Update(pTimer);
 	float deltaTime{ pTimer->GetElapsed() };
-	m_RotationAngle += m_ToggleRotation ? 1.0f * deltaTime : 0.f * deltaTime; 
+	m_RotationAngle += m_ToggleRotation ? 1.0f * deltaTime : 0.f * deltaTime; // rotate mesh or not 
 
 }
 
@@ -67,10 +67,10 @@ void Renderer::Render()
 
 	std::vector<float> depthBuffer;
 	depthBuffer.resize(m_Width * m_Height);
-	VertexTransformationFunction(m_pMesh->vertices, m_pMesh->vertices_out);
+	VertexTransformationFunction(m_pMesh->vertices, m_pMesh->vertices_out); 
 
-	std::vector<Triangle> triangles = Utils::TriangleTopology(*m_pMesh);
-	for (size_t i = 0; i < m_Width * m_Height; i++) m_pDepthBufferPixels[i] = FLT_MAX;
+	std::vector<Triangle> triangles = Utils::TriangleTopology(*m_pMesh); 
+	for (size_t i = 0; i < m_Width * m_Height; i++) m_pDepthBufferPixels[i] = FLT_MAX; // depth setup
 
 
 
@@ -89,10 +89,10 @@ void Renderer::Render()
 		Vector2 v1 = { tri.v1.position.x, tri.v1.position.y };
 		Vector2 v2 = { tri.v2.position.x, tri.v2.position.y };
 
-		float area = Vector2::Cross(v1 - v0, v2 - v0); // compute once
+		float area = Vector2::Cross(v1 - v0, v2 - v0);
 		if (area == 0.f) continue; // degenerate triangle
 
-		float invArea = 1.f / area; // precompute reciprocal
+		float invArea = 1.f / area; //setup so its not for every pixel
 
 		float minX = std::floor(std::min(std::min(v0.x, v1.x), v2.x));
 		float maxX = std::ceil(std::max(std::max(v0.x, v1.x), v2.x));
@@ -241,18 +241,21 @@ void Renderer::VertexTransformationFunction(const std::vector<Vertex>& vertices_
 
 	for (size_t i{ 0 }; i < vertices_in.size(); i++)
 	{
+
+		//transform to
 		Vector4 worldPos = worldMatrix.TransformPoint(Vector4{ vertices_in[i].position.x,
 													   vertices_in[i].position.y,
 													   vertices_in[i].position.z,
 													   1.0f });
+
+		//transform 
 		Vector4 clipPos = WorldViewProjectionMatrix.TransformPoint(Vector4{ vertices_in[i].position.x, vertices_in[i].position.y,
 																			vertices_in[i].position.z, 1.0f });
 
 
 
+		//NDC to Screenspace
 		Vector4 ndcPos;
-
-
 		ndcPos.x = clipPos.x / clipPos.w;
 		ndcPos.y = clipPos.y / clipPos.w;
 		ndcPos.z = clipPos.z / clipPos.w;
@@ -260,11 +263,10 @@ void Renderer::VertexTransformationFunction(const std::vector<Vertex>& vertices_
 
 
 
-
+		//store everything
 		vertices_out[i].position = ndcPos;
 		vertices_out[i].clipPosition = clipPos;
 
-		//NDC to Screenspace
 		vertices_out[i].position.x = ((ndcPos.x + 1.f) / 2) * m_Width;
 		vertices_out[i].position.y = ((1.f - ndcPos.y) / 2) * m_Height;
 		vertices_out[i].position.z = clipPos.z;

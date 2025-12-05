@@ -78,18 +78,20 @@ int main(int argc, char* args[])
 				{
 					case SDL_SCANCODE_F4:
 						pRenderer->ToggleDepth();
+						std::cout << "Depth toggled" << std::endl;
 						break;
 				case SDL_SCANCODE_F5:
 					pRenderer->ToggleRotation();
+					std::cout << "Rotation toggled" << std::endl;
 					break;
 				case SDL_SCANCODE_F6:
 					pRenderer->ToggleNormal();
-
+					std::cout << "Normal toggled" << std::endl;
 					break;
 
 				case SDL_SCANCODE_F7:
 					pRenderer->CycleLightingMode();
-
+					std::cout << "Cycling" << std::endl;
 					break;
 				}
 			case SDL_KEYUP:

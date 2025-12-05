@@ -34,7 +34,7 @@ namespace dae
 		{
 			SDL_Log("this works");
 		}
-		SDL_Surface* formattedSurface = SDL_ConvertSurfaceFormat(pSurface, SDL_PIXELFORMAT_RGBA32, 0);
+		SDL_Surface* formattedSurface = SDL_ConvertSurfaceFormat(pSurface, SDL_PIXELFORMAT_RGBA32, 0); //followed an explanation online where in they reccomended SDL_PIXELFORMAT_RGBA32
 		SDL_FreeSurface(pSurface);
 
 		if (!formattedSurface)
