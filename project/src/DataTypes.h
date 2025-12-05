@@ -22,7 +22,7 @@ namespace dae
 		Vector2 uv{};
 		Vector3 normal{};
 		Vector3 tangent{};
-		Vector3 binormal{};
+		Vector3 binormal{}; //stored into it beforehand so ii dont need to compute it for every pixel
 
 
 		Vector3 viewDirection{};

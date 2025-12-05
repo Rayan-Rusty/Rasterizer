@@ -47,12 +47,7 @@ namespace dae
 
 		void CalculateViewMatrix()
 		{
-			//TODO W1
-			//ONB => invViewMatrix
-			//Inverse(ONB) => ViewMatrix
 
-			//ViewMatrix => Matrix::CreateLookAtLH(...) [not implemented yet]
-			//DirectX Implementation => https://learn.microsoft.com/en-us/windows/win32/direct3d9/d3dxmatrixlookatlh
 
 			Vector3 forwardNormal{ forward.Normalized() };
 			//right = normalize(WorldUp X Forward)
@@ -75,10 +70,7 @@ namespace dae
 
 		void CalculateProjectionMatrix()
 		{
-			//TODO W3
 
-			//ProjectionMatrix => Matrix::CreatePerspectiveFovLH(...) [not implemented yet]
-			//DirectX Implementation => https://learn.microsoft.com/en-us/windows/win32/direct3d9/d3dxmatrixperspectivefovlh
 			const float aspectRatio = float(screenWidth) / float(screenHeight);
 
 			float xScale = 1.0f / (aspectRatio * fov);
@@ -97,15 +89,13 @@ namespace dae
 			};
 
 
-			projectionMatrix = tempMatrix;
+			projectionMatrix = tempMatrix; //store matrix in gloabal matrix
 		}
 
 		void Update(Timer* pTimer)
 		{
 			const float deltaTime = pTimer->GetElapsed();
 
-			//Camera Update Logic
-			//...
 
 			//Keyboard Input
 			const uint8_t* pKeyboardState = SDL_GetKeyboardState(nullptr);

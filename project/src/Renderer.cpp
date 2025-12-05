@@ -144,8 +144,8 @@ void Renderer::Render()
 						const ColorRGB normalRGB = m_pNormalMap->Sample(uv);
 						Vector3 normal = { normalRGB.r, normalRGB.g, normalRGB.b };
 						normal = 2.f * normal - Vector3{ 1.f, 1.f, 1.f };
-						Vector3 binormal = Vector3::Cross(vertexNormal.normal,vertexNormal.tangent).Normalized();
-						Matrix tangentSpaceAxis(vertexNormal.tangent, binormal, vertexNormal.normal, Vector3::Zero);
+		
+						Matrix tangentSpaceAxis(vertexNormal.tangent, vertexNormal.binormal, vertexNormal.normal, Vector3::Zero);
 
 						normal = tangentSpaceAxis.TransformVector(normal); // Now in world space
 

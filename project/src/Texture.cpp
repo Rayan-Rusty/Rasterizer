@@ -21,7 +21,7 @@ namespace dae
 
 	Texture* Texture::LoadFromFile(const std::string& path)
 	{
-		//TODO
+
 		//Load SDL_Surface using IMG_LOAD
 		//Create & Return a new Texture Object (using SDL_Surface)
 
@@ -48,7 +48,7 @@ namespace dae
 
 	ColorRGB Texture::Sample(const Vector2& uv) const
 	{
-		//TODO
+
 		//Sample the correct texel for the given uv
 		if (!m_pSurface || !m_pSurfacePixels) return {};
 
@@ -65,11 +65,11 @@ namespace dae
 		// Get the pixel value
 		Uint32 pixel = m_pSurfacePixels[index];
 
-		// Extract R, G, B using SDL_GetRGB
+		// Extract R, G, B 
 		Uint8 r, g, b;
 		SDL_GetRGB(pixel, m_pSurface->format, &r, &g, &b);
 
-		// Convert to [0,1] range for further calculations
+		// Convert to [0,1] range
 		return ColorRGB{ r / 255.f, g / 255.f, b / 255.f };
 
 	}
