@@ -75,7 +75,7 @@ namespace dae
 
 
 
-		LightingMode m_CurrentLightingMode{ LightingMode::Combined };
+		LightingMode m_CurrentLightingMode{ LightingMode::Specular };
 
 		Mesh* m_pMesh{ nullptr };
 		float* m_pDepthBufferPixels{};

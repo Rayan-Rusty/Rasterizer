@@ -83,7 +83,7 @@ void Renderer::Render()
 
 	for (const auto& tri : triangles)
 	{
-		if (!Utils::FrustumCulling(tri))
+		if (!Utils::FrustumCulling(tri , m_Width, m_Height))
 			continue; // skip fully outside triangles
 		Vector2 v0 = { tri.v0.position.x, tri.v0.position.y };
 		Vector2 v1 = { tri.v1.position.x, tri.v1.position.y };
@@ -93,17 +93,16 @@ void Renderer::Render()
 		if (area == 0.f) continue; // degenerate triangle
 
 		float invArea = 1.f / area; //setup so its not for every pixel
-
-		float minX = std::floor(std::min(std::min(v0.x, v1.x), v2.x));
-		float maxX = std::ceil(std::max(std::max(v0.x, v1.x), v2.x));
-		float minY = std::floor(std::min(std::min(v0.y, v1.y), v2.y));
-		float maxY = std::ceil(std::max(std::max(v0.y, v1.y), v2.y));
+		int minX = static_cast<int>(std::floor(std::min({ v0.x, v1.x, v2.x })));
+		int maxX = static_cast<int>(std::ceil(std::max({ v0.x, v1.x, v2.x })));
+		int minY = static_cast<int>(std::floor(std::min({ v0.y, v1.y, v2.y })));
+		int maxY = static_cast<int>(std::ceil(std::max({ v0.y, v1.y, v2.y })));
 
 		// Clamp to viewport
-		minX = std::max(minX, 0.0f);
-		minY = std::max(minY, 0.0f);
-		maxX = std::min(maxX, float(m_Width - 1));
-		maxY = std::min(maxY, float(m_Height - 1));
+		minX = std::max(minX, 0);
+		maxX = std::min(maxX, m_Width - 1);
+		minY = std::max(minY, 0);
+		maxY = std::min(maxY, m_Height - 1);
 
 		for (int px = minX; px <= maxX; ++px)
 		{
@@ -122,17 +121,16 @@ void Renderer::Render()
 				int idx = px + py * m_Width;
 				float pixelDepth = m_pDepthBufferPixels[idx];
 				ColorRGB Combined{ 0.f, 0.f, 0.f };
-				Vector2 uv;
-				Vertex_Out vertexNormal;
+				Vertex_Out vertexTri;
 
-				Utils::BarycentricAndDepthAndUvAndNormals(pixelCenter, tri, w0, w1, w2, Combined, pixelDepth, uv, vertexNormal);
+				Utils::BarycentricAndDepthAndUvAndNormals(pixelCenter, tri, w0, w1, w2, pixelDepth, vertexTri);
 				///call out one function to calculate depth, uvs & normals
 
 
 				if (pixelDepth < m_pDepthBufferPixels[idx])
 				{
 					//check if m_pTexture isnt a nullptr, if not then get the color from its UV
-					if (m_pTexture)	vertexNormal.color = m_pTexture->Sample(uv);
+					if (m_pTexture)	vertexTri.color = m_pTexture->Sample(vertexTri.uv);
 
 					m_pDepthBufferPixels[idx] = pixelDepth;
 
@@ -140,31 +138,39 @@ void Renderer::Render()
 
 					if (m_ToggleNormal) // toggle normal
 					{
-						// Sample tangent-space normal map
-						const ColorRGB normalRGB = m_pNormalMap->Sample(uv);
+						Vector3 interpNormal = (tri.v0.normal * w0 + tri.v1.normal * w1 + tri.v2.normal * w2).Normalized();
+						Vector3 interpTangent = (tri.v0.tangent * w0 + tri.v1.tangent * w1 + tri.v2.tangent * w2).Normalized();
+						Vector3 interpBinormal = Vector3::Cross(interpNormal, interpTangent).Normalized();
+						const ColorRGB normalRGB = m_pNormalMap->Sample(vertexTri.uv);
 						Vector3 normal = { normalRGB.r, normalRGB.g, normalRGB.b };
 						normal = 2.f * normal - Vector3{ 1.f, 1.f, 1.f };
-		
-						Matrix tangentSpaceAxis(vertexNormal.tangent, vertexNormal.binormal, vertexNormal.normal, Vector3::Zero);
 
-						normal = tangentSpaceAxis.TransformVector(normal); // Now in world space
+						Matrix tangentSpaceAxis(interpTangent, interpBinormal, interpNormal, Vector3::Zero);
+						normal = tangentSpaceAxis.TransformVector(normal); // now in world space
+
+						interpNormal = normal; // final normal to use for shading
+						vertexTri.normal = normal;
+
 
 					}
 					else
 					{
 						
-						vertexNormal.normal = vertexNormal.normal;
+						vertexTri.normal = vertexTri.normal;
 					}
 
-					float ks = m_pSpecularMap->Sample(uv).r;
-					float gloss = m_pGlossMap->Sample(uv).r ;
+					float ks = m_pSpecularMap->Sample(vertexTri.uv).r;
+					float gloss = m_pGlossMap->Sample(vertexTri.uv).r ;
 
+					constexpr float shininess = 25.f;
+					gloss = shininess * gloss;
 
-					//combining lighting, specular  and defuse together
-					float observedArea{ Utils::ObservedArea(vertexNormal) };
-					ColorRGB specular = Utils::Phong(ks, gloss, vertexNormal);
-					ColorRGB diffuse = Utils::pixelShading(vertexNormal) * observedArea;
+					float observedArea{ Utils::ObservedArea(vertexTri) };
+					const auto lightColors{ colors::White };
+					ColorRGB specular = Utils::Phong(ks, gloss, vertexTri);
+					ColorRGB diffuse = Utils::pixelShading(vertexTri) * observedArea;
 
+					const ColorRGB ambient { .25f, .25f, .25f };
 
 					switch (m_CurrentLightingMode)
 					{
@@ -175,10 +181,10 @@ void Renderer::Render()
 						Combined = diffuse;
 						break;
 					case Renderer::LightingMode::Specular:
-						Combined = specular;
+						Combined = lightColors * specular * observedArea;
 						break;
 					case Renderer::LightingMode::Combined:
-						Combined = diffuse + specular;
+						Combined = (diffuse + specular + ambient) * observedArea;
 						break;
 					}
 					
@@ -195,12 +201,12 @@ void Renderer::Render()
 					else
 					{
 
-						//remap the value
+
 						float remapped = Utils::Remap(m_pDepthBufferPixels[idx]);
 
 
 						// Make grayscale color
-						ColorRGB gray = ColorRGB(remapped, remapped, remapped);
+						ColorRGB gray = ColorRGB{ remapped, remapped, remapped };
 						gray.MaxToOne();
 						m_pBackBufferPixels[idx] = SDL_MapRGB(
 							m_pBackBuffer->format,
@@ -272,11 +278,14 @@ void Renderer::VertexTransformationFunction(const std::vector<Vertex>& vertices_
 		vertices_out[i].position.w = clipPos.w;
 		vertices_out[i].color = vertices_in[i].color;
 		vertices_out[i].uv = vertices_in[i].uv;
-		vertices_out[i].viewDirection = (m_Camera.origin - worldPos);
+		Vector3 worldPos3{ worldPos.x, worldPos.y, worldPos.z };
+		vertices_out[i].viewDirection = (worldPos3 - m_Camera.origin);
 		vertices_out[i].normal = worldMatrix.TransformVector(vertices_in[i].normal);
 		vertices_out[i].tangent = worldMatrix.TransformVector(vertices_in[i].tangent);
 		vertices_out[i].binormal = Vector3::Cross(vertices_out[i].normal, vertices_out[i].tangent);
-
+		float ndcZ = clipPos.z / clipPos.w;    // -1 .. 1 in NDC (standard)
+		float depth = (ndcZ + 1.f) / 2.f;     // map to 0 .. 1
+		vertices_out[i].position.z = depth;    // use this for depth & culling
 
 	}
 }

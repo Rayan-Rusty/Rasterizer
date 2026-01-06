@@ -3,7 +3,8 @@
 #include <fstream>
 #include "Maths.h"
 #include "DataTypes.h"
-
+#include <algorithm>
+#include <iostream>
 //#define DISABLE_OBJ
 
 namespace dae
@@ -14,52 +15,37 @@ namespace dae
 
 
 
-		void BarycentricAndDepthAndUvAndNormals(const Vector2& pixel, const Triangle& tri, const float& w0, const float& w1, const float& w2, ColorRGB& outColor, float& outZDepth, Vector2& outUV, Vertex_Out& outNormal)
+		void BarycentricAndDepthAndUvAndNormals(const Vector2& pixel, const Triangle& tri, const float& w0, const float& w1, const float& w2,float& outZDepth, Vertex_Out& vertexOut)
 		{
 
 			const Vector2 v0{ tri.v0.position.x , tri.v0.position.y };
 			const Vector2 v1{ tri.v1.position.x , tri.v1.position.y };
 			const Vector2 v2{ tri.v2.position.x , tri.v2.position.y };
 
-				//color
-				outColor = tri.v0.color * w0 +
-					tri.v1.color * w1 +
-					tri.v2.color * w2;
 
+			//depth
+			float w0OverW = w0 / tri.v0.position.w;
+			float w1OverW = w1 / tri.v1.position.w;
+			float w2OverW = w2 / tri.v2.position.w;
+			float sumDepth = w0OverW + w1OverW + w2OverW;
 
-				//uv
+			outZDepth = 1.f / (sumDepth); // perspective-correct depth
 
-				float invW0 = 1.f / tri.v0.position.w;
-				float invW1 = 1.f / tri.v1.position.w;
-				float invW2 = 1.f / tri.v2.position.w;
+			Vector3 interpNormal {((tri.v0.normal * w0 + tri.v1.normal * w1 + tri.v2.normal * w2)* outZDepth).Normalized()};
+			Vector3 interpTangent{ (tri.v0.tangent * w0 + tri.v1.tangent * w1 + tri.v2.tangent * w2).Normalized() };
+			Vector3 interpBinormal {Vector3::Cross(interpNormal, interpTangent).Normalized()};
+			Vector2 interpUV{ (tri.v0.uv * w0 + tri.v1.uv * w1 + tri.v2.uv * w2) * outZDepth};
+			Vector3 interpViewDir{ ((tri.v0.viewDirection * w0 + tri.v1.viewDirection * w1 + tri.v2.viewDirection * w2)).Normalized() };
+			ColorRGB interpColor{ tri.v0.color * w0 + tri.v1.color * w1 + tri.v2.color * w2 };
+			vertexOut.normal = ((tri.v0.normal * w0OverW + tri.v1.normal * w1OverW + tri.v2.normal * w2OverW) * outZDepth).Normalized();
+			vertexOut.binormal = interpBinormal;
+			vertexOut.uv = (tri.v0.uv * w0OverW + tri.v1.uv * w1OverW + tri.v2.uv * w2OverW) * outZDepth;
+			vertexOut.uv.x = std::clamp(vertexOut.uv.x, 0.f, 1.f);
+			vertexOut.uv.y = std::clamp(vertexOut.uv.y, 0.f, 1.f);
+			vertexOut.viewDirection = ((tri.v0.viewDirection * w0OverW + tri.v1.viewDirection * w1OverW + tri.v2.viewDirection * w2OverW) * outZDepth).Normalized();
+			vertexOut.color = interpColor;
 
-
-				float invWInterp =
-					invW0 * w0 +
-					invW1 * w1 +
-					invW2 * w2;
-
-				Vector2 uvInterp{ tri.v0.uv * (invW0 * w0) + tri.v1.uv * (invW1 * w1) + tri.v2.uv * (invW2 * w2) };
-
-
-				outUV = uvInterp / invWInterp;
-
-				outUV.x = std::clamp(outUV.x, 0.f, 1.f);
-				outUV.y = std::clamp(outUV.y, 0.f, 1.f);
-
-				//depth
-				float zOverW0 = tri.v0.position.z / tri.v0.position.w;
-				float zOverW1 = tri.v1.position.z / tri.v1.position.w;
-				float zOverW2 = tri.v2.position.z / tri.v2.position.w;
-				outZDepth = w0 * zOverW0 + w1 * zOverW1 + w2 * zOverW2;
-
-				//normals
-				outNormal.normal = (tri.v0.normal * w0 + tri.v1.normal * w1 + tri.v2.normal * w2).Normalized();
-				outNormal.color = tri.v0.color * w0 + tri.v1.color * w1 + tri.v2.color * w2;
-				outNormal.uv = tri.v0.uv * w0 + tri.v1.uv * w1 + tri.v2.uv * w2;
-				outNormal.position = tri.v0.position * w0 + tri.v1.position * w1 + tri.v2.position * w2;
-
-				return; // stop here
+			return; // stop here
 
 		};
 
@@ -111,21 +97,19 @@ namespace dae
 
 		}
 
-		bool FrustumCulling(const Triangle& tri)
+		bool FrustumCulling(const Triangle& tri, int width, int height)
 		{
-			const Vector4& v0 = tri.v0.clipPosition;
-			const Vector4& v1 = tri.v1.clipPosition;
-			const Vector4& v2 = tri.v2.clipPosition;
+			auto out_of_screen = [width, height](const Vector4& v) -> bool
+				{
+					return v.x < 0.f || v.x >= static_cast<float>(width) ||
+						v.y < 0.f || v.y >= static_cast<float>(height) ||
+						v.z < 0.f || v.z > 1.f;  // depth 0..1 after perspective divide
+				};
 
-			// left/right
-			if (v0.x < -v0.w && v1.x < -v1.w && v2.x < -v2.w) return false;
-			if (v0.x > v0.w && v1.x > v1.w && v2.x > v2.w) return false;
-			// bottom/top
-			if (v0.y < -v0.w && v1.y < -v1.w && v2.y < -v2.w) return false;
-			if (v0.y > v0.w && v1.y > v1.w && v2.y > v2.w) return false;
-			// near/far
-			if (v0.z < 0.f && v1.z < 0.f && v2.z < 0.f)  return false;
-			if (v0.z > v0.w && v1.z > v1.w && v2.z > v2.w) return false;
+			if (out_of_screen(tri.v0.position) ||
+				out_of_screen(tri.v1.position) ||
+				out_of_screen(tri.v2.position))
+				return false;
 
 			return true;
 		}
@@ -136,14 +120,18 @@ namespace dae
 			// l = light direction toward surface
 			// v = view direction toward camera
 			// n = surface normal (world space)
-			Vector3 vDir = v.viewDirection; // toward camera
 			const Vector3 lightDir{ .577f, -.577f, .577f }; // normalized light
-			const Vector3 n{ v.normal };
-			Vector3 reflect{ Vector3::Reflect(-lightDir, n)};
-			float angle = std::max(Vector3::Dot(reflect, vDir), 0.f);
+			Vector3 vDir = v.viewDirection.Normalized(); // normalize view direction
+			Vector3 n = v.normal.Normalized();  
+			const auto lightColors{ colors::White };
+			
 
-			const float  phongReflection{ (ks * powf(angle, exp)) };
-			return { phongReflection,phongReflection, phongReflection };
+			// normalize normal
+			Vector3 reflect = Vector3::Reflect(-lightDir, n).Normalized(); // normalize reflection
+			float angle = std::max(Vector3::Dot(reflect, vDir), 0.f);
+			const float phongReflection{ (ks * powf(angle, exp))  };
+
+			return { phongReflection ,phongReflection , phongReflection };
 		}
 
 		ColorRGB pixelShading(const Vertex_Out& v)
@@ -186,11 +174,8 @@ namespace dae
 
 		float Remap(float value)
 		{
-			const float min{ 0.985f };
-			const float max{ 1.f };
-			float t = (value - min) / (max - min);
-			return std::clamp(t, min, max);
-		} 
+			return std::clamp(value, 0.f, 1.f);
+		}
 #pragma warning(push)
 #pragma warning(disable : 4505) //Warning unreferenced local function
 		static bool ParseOBJ(const std::string& filename, std::vector<Vertex>& vertices, std::vector<uint32_t>& indices, bool flipAxisAndWinding = true)

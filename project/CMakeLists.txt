@@ -25,6 +25,8 @@ if(DIRECTX_11_ENABLED)
         message(FATAL_ERROR "DirectX libraries not found")
     endif()
 endif()
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 # Copy resources to output folder
 set(RESOURCES_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/resources")
